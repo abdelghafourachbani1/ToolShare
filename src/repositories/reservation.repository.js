@@ -7,8 +7,9 @@ async function create(data, session = null) {
 
 const findById = (id, session = null) => Reservation.findById(id).session(session);
 
-function existsOverlap({ materiel, dateDebut, dateFin }, session = null) {
-  return Reservation.exists({
+// Réservations actives qui occupent le matériel pendant le créneau.
+function findOverlapping({ materiel, dateDebut, dateFin }, session = null) {
+  return Reservation.find({
     materiel,
     statut: { $in: STATUTS_ACTIFS },
     dateDebut: { $lt: dateFin },
@@ -16,8 +17,8 @@ function existsOverlap({ materiel, dateDebut, dateFin }, session = null) {
   }).session(session);
 }
 
-const existsEnCours = (materiel, excludeId, session = null) =>
-  Reservation.exists({ materiel, statut: STATUTS_RESERVATION.EN_COURS, _id: { $ne: excludeId } }).session(session);
+const findEnCours = (materiel, session = null) =>
+  Reservation.find({ materiel, statut: STATUTS_RESERVATION.EN_COURS }).session(session);
 
 const transition = (id, statutAttendu, changes, session = null) =>
   Reservation.findOneAndUpdate(
@@ -54,4 +55,4 @@ const findPage = (criteres, { skip, limit }) =>
 
 const count = (criteres) => Reservation.countDocuments(toQuery(criteres));
 
-module.exports = { create, findById, existsOverlap, existsEnCours, transition, cancelOwn, findPage, count };
+module.exports = { create, findById, findOverlapping, findEnCours, transition, cancelOwn, findPage, count };

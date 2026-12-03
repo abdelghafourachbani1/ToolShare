@@ -2,14 +2,14 @@ const reservationRepository = require('../repositories/reservation.repository');
 const materielRepository = require('../repositories/materiel.repository');
 const magasinRepository = require('../repositories/magasin.repository');
 const { runInTransaction } = require('../repositories/transaction');
-const { calculerDateFin } = require('../utils/reservation');
+const { calculerDateFin, quantiteOccupee } = require('../utils/reservation');
 const { isValidObjectId } = require('../utils/objectId');
 const { STATUTS_RESERVATION, ETATS_MATERIEL } = require('../utils/constants');
 const AppError = require('../utils/AppError');
 
 // Valide la demande et calcule le créneau. Ne touche pas à la base.
 function parseCreneau(params) {
-  const { magasin, materiel, dateDebut, dureeHeures } = params || {};
+  const { magasin, materiel, dateDebut, dureeHeures, quantite: quantiteBrute = 1 } = params || {};
   const errors = [];
 
   if (!isValidObjectId(magasin)) errors.push('magasin est requis (identifiant valide)');
@@ -24,11 +24,15 @@ function parseCreneau(params) {
     errors.push('dureeHeures doit être un nombre strictement positif');
   }
 
+  // Number() couvre aussi la query string de /disponibilite.
+  const quantite = typeof quantiteBrute === 'string' ? Number(quantiteBrute) : quantiteBrute;
+  if (!Number.isInteger(quantite) || quantite < 1) errors.push('quantite doit être un entier supérieur ou égal à 1');
+
   const dateFin = errors.length === 0 ? calculerDateFin(debut, duree) : null;
   if (dateFin && Number.isNaN(dateFin.getTime())) errors.push('dureeHeures est trop grande');
 
   if (errors.length > 0) throw new AppError(400, 'Données invalides', errors);
-  return { magasin, materiel, dateDebut: debut, dureeHeures: duree, dateFin };
+  return { magasin, materiel, dateDebut: debut, dureeHeures: duree, dateFin, quantite };
 }
 
 async function assertMagasinReservable(magasinId) {
@@ -47,15 +51,23 @@ function assertMaterielReservable(materiel, magasinId) {
   if (!materiel.disponible) throw new AppError(409, "Ce matériel est indisponible à la réservation");
 }
 
+// Nombre d'exemplaires libres pendant tout le créneau.
+async function compterLibres(materiel, creneau, session) {
+  const reservations = await reservationRepository.findOverlapping(creneau, session);
+  return Math.max(materiel.quantite - quantiteOccupee(reservations, creneau), 0);
+}
+
 // Lecture seule : « ce matériel est-il libre sur ce créneau ? » (sans réserver).
 async function verifierDisponibilite(params) {
   const creneau = parseCreneau(params);
   await assertMagasinReservable(creneau.magasin);
-  assertMaterielReservable(await materielRepository.findById(creneau.materiel), creneau.magasin);
+  const materiel = await materielRepository.findById(creneau.materiel);
+  assertMaterielReservable(materiel, creneau.magasin);
 
-  const occupe = await reservationRepository.existsOverlap(creneau);
+  const quantiteDisponible = await compterLibres(materiel, creneau);
   return {
-    disponible: !occupe,
+    disponible: quantiteDisponible >= creneau.quantite,
+    quantiteDisponible,
     materiel: creneau.materiel,
     dateDebut: creneau.dateDebut,
     dateFin: creneau.dateFin,
@@ -74,8 +86,10 @@ async function creer(user, params) {
     const materiel = await materielRepository.lockForReservation(creneau.materiel, session);
     assertMaterielReservable(materiel, creneau.magasin);
 
-    if (await reservationRepository.existsOverlap(creneau, session)) {
-      throw new AppError(409, 'Ce matériel est déjà réservé sur ce créneau');
+    const libres = await compterLibres(materiel, creneau, session);
+    if (libres === 0) throw new AppError(409, 'Ce matériel est déjà réservé sur ce créneau');
+    if (libres < creneau.quantite) {
+      throw new AppError(409, `Quantité insuffisante sur ce créneau : ${libres} exemplaire(s) disponible(s)`);
     }
 
     return reservationRepository.create({ ...creneau, utilisateur: user._id }, session);
@@ -103,7 +117,7 @@ const MESSAGES_REMISE = {
 };
 
 // Remise du matériel : CONFIRMEE -> EN_COURS, avec la date réelle de sortie.
-// Verrouille le matériel pour qu'un même matériel ne soit jamais remis à deux personnes.
+// Verrouille le matériel pour ne jamais remettre plus d'exemplaires que le magasin n'en possède.
 async function remettre(user, id) {
   return runInTransaction(async (session) => {
     const reservation = await findReservationOrFail(id, session);
@@ -117,7 +131,9 @@ async function remettre(user, id) {
     if (!materiel || !materiel.actif) throw new AppError(409, 'Ce matériel est désactivé');
     if (!materiel.disponible) throw new AppError(409, 'Ce matériel est indisponible');
 
-    if (await reservationRepository.existsEnCours(reservation.materiel, reservation._id, session)) {
+    const enCours = await reservationRepository.findEnCours(reservation.materiel, session);
+    const sortis = enCours.reduce((total, r) => total + r.quantite, 0);
+    if (sortis + reservation.quantite > materiel.quantite) {
       throw new AppError(409, "Ce matériel est déjà emprunté : il doit d'abord être rendu");
     }
 

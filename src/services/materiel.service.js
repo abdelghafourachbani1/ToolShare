@@ -1,8 +1,11 @@
 const materielRepository = require('../repositories/materiel.repository');
 const magasinRepository = require('../repositories/magasin.repository');
+const reservationRepository = require('../repositories/reservation.repository');
+const { runInTransaction } = require('../repositories/transaction');
 const Materiel = require('../models/materiel.model');
 const { ROLES } = require('../utils/constants');
 const { isValidObjectId } = require('../utils/objectId');
+const { quantiteOccupee } = require('../utils/reservation');
 const AppError = require('../utils/AppError');
 
 const DEFAULT_LIMIT = 20;
@@ -10,6 +13,8 @@ const MAX_LIMIT = 100;
 const REFERENCE_MAX = 50;
 const NOM_MAX = 100;
 const CATEGORIE_MAX = 50;
+
+const isQuantite = (value) => Number.isInteger(value) && value >= 1;
 
 const sameId = (a, b) => String(a) === String(b);
 
@@ -36,7 +41,7 @@ function assertValidId(id) {
 }
 
 async function create(user, body = {}) {
-  const { reference, nom, description = '', categorie = '', magasin } = body;
+  const { reference, nom, description = '', categorie = '', quantite = 1, magasin } = body;
   const errors = [];
   if (typeof reference !== 'string' || !reference.trim()) errors.push('reference est requis');
   else if (reference.trim().length > REFERENCE_MAX) errors.push(`reference : ${REFERENCE_MAX} caractères maximum`);
@@ -45,6 +50,7 @@ async function create(user, body = {}) {
   if (typeof description !== 'string') errors.push('description doit être un texte');
   if (typeof categorie !== 'string') errors.push('categorie doit être un texte');
   else if (categorie.trim().length > CATEGORIE_MAX) errors.push(`categorie : ${CATEGORIE_MAX} caractères maximum`);
+  if (!isQuantite(quantite)) errors.push('quantite doit être un entier supérieur ou égal à 1');
 
   const magasinId = user.role === ROLES.GESTIONNAIRE ? user.magasin : magasin;
   if (!isValidObjectId(magasinId)) errors.push('magasin est requis (identifiant valide)');
@@ -61,6 +67,7 @@ async function create(user, body = {}) {
       nom: nom.trim(),
       description: description.trim(),
       categorie: categorie.trim(),
+      quantite,
       magasin: magasinId,
     });
   } catch (err) {
@@ -149,6 +156,24 @@ async function setDisponible(user, id, disponible) {
   return materielRepository.updateById(id, { disponible });
 }
 
+// Réduire la quantité ne doit pas invalider des réservations déjà acceptées.
+// Le verrou évite qu'une réservation soit créée pendant la vérification.
+function updateQuantity(id, data) {
+  return runInTransaction(async (session) => {
+    await materielRepository.lockForReservation(id, session);
+    const aVenir = { dateDebut: new Date(), dateFin: new Date(8.64e15) };
+    const reservations = await reservationRepository.findOverlapping({ materiel: id, ...aVenir }, session);
+    // Un exemplaire en retard est toujours sorti, même si son créneau est passé.
+    const enCours = await reservationRepository.findEnCours(id, session);
+    const sortis = enCours.reduce((total, r) => total + r.quantite, 0);
+    const engagee = Math.max(quantiteOccupee(reservations, aVenir), sortis);
+    if (data.quantite < engagee) {
+      throw new AppError(409, `${engagee} exemplaire(s) sont déjà réservés : la quantité ne peut pas être inférieure`);
+    }
+    return materielRepository.updateById(id, data, session);
+  });
+}
+
 async function update(user, id, body = {}) {
   assertValidId(id);
   const existing = await materielRepository.findById(id);
@@ -161,8 +186,12 @@ async function update(user, id, body = {}) {
     if (typeof body[key] !== 'string' || (isRequired && !body[key].trim())) throw new AppError(400, `${key} invalide`);
     data[key] = body[key].trim();
   }
+  if (body.quantite !== undefined) {
+    if (!isQuantite(body.quantite)) throw new AppError(400, 'quantite doit être un entier supérieur ou égal à 1');
+    data.quantite = body.quantite;
+  }
   if (!Object.keys(data).length) throw new AppError(400, 'Aucun champ à modifier');
-  try { return await materielRepository.updateById(id, data); }
+  try { return await (data.quantite === undefined ? materielRepository.updateById(id, data) : updateQuantity(id, data)); }
   catch (err) { if (err.code === 11000) throw new AppError(409, 'Un matériel porte déjà cette référence'); throw err; }
 }
 

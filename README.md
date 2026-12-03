@@ -221,7 +221,7 @@ Pour consulter les routes exactes, se référer aux fichiers présents dans `src
 | POST / GET / PATCH | `/api/users` | Selon rôle | Créer des utilisateurs; gestion complète réservée à l'Admin |
 | PATCH | `/api/admin/gestionnaires/:id/magasin` | Admin | Affecter un gestionnaire à un magasin |
 
-Les listes de réservations et de matériels acceptent `page` et `limit`. La disponibilité se vérifie avec `GET /api/reservations/disponibilite?magasin=…&materiel=…&dateDebut=…&dureeHeures=…`. Les dates doivent être ISO 8601; les dates échangées sont interprétées selon leur fuseau (utiliser UTC côté frontend pour éviter toute ambiguïté).
+Les listes de réservations et de matériels acceptent `page` et `limit`. La disponibilité se vérifie avec `GET /api/reservations/disponibilite?magasin=…&materiel=…&dateDebut=…&dureeHeures=…&quantite=…`. Les dates doivent être ISO 8601; les dates échangées sont interprétées selon leur fuseau (utiliser UTC côté frontend pour éviter toute ambiguïté).
 
 La spécification Swagger est exposée sur `/api-docs`.
 

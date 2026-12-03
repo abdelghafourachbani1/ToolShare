@@ -6,6 +6,12 @@ const reservationSchema = new mongoose.Schema(
     utilisateur: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     materiel: { type: mongoose.Schema.Types.ObjectId, ref: 'Materiel', required: true },
     magasin: { type: mongoose.Schema.Types.ObjectId, ref: 'Magasin', required: true, index: true },
+    quantite: {
+      type: Number,
+      default: 1,
+      min: [1, 'La quantité doit être au moins 1'],
+      validate: { validator: Number.isInteger, message: 'La quantité doit être un nombre entier' },
+    },
     dateDebut: { type: Date, required: true },
     dureeHeures: {
       type: Number,
