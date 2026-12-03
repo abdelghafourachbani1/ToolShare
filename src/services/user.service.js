@@ -53,8 +53,33 @@ function assertNotAdminAccount(user) {
   }
 }
 
+function validateIdentity({ nom, email, motDePasse }) {
+  const errors = [];
+  if (!isText(nom)) errors.push('nom est requis');
+  if (!isEmail(email)) errors.push('email invalide');
+  if (typeof motDePasse !== 'string' || motDePasse.length < MIN_PASSWORD_LENGTH) {
+    errors.push(`motDePasse doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères`);
+  }
+  return errors;
+}
+
+const buildAccount = async ({ nom, email, motDePasse }, role) => ({
+  nom: nom.trim(),
+  email: email.trim().toLowerCase(),
+  motDePasse: await hashPassword(motDePasse),
+  role,
+});
+
+// Inscription publique : le rôle est toujours UTILISATEUR, quel que soit le contenu de la requête.
+async function register(body) {
+  const errors = validateIdentity(body || {});
+  if (errors.length > 0) throw new AppError(400, 'Données invalides', errors);
+  const data = await buildAccount(body, ROLES.UTILISATEUR);
+  return withDuplicateEmailCheck(() => userRepository.create(data));
+}
+
 async function create(actor, body) {
-  const { nom, email, motDePasse, role = ROLES.UTILISATEUR, magasin } = body || {};
+  const { role = ROLES.UTILISATEUR, magasin } = body || {};
 
   if (!ALL_ROLES.includes(role)) {
     throw new AppError(400, 'Données invalides', [`role doit valoir : ${ALL_ROLES.join(', ')}`]);
@@ -67,12 +92,7 @@ async function create(actor, body) {
     throw new AppError(403, `Vous n'avez pas le droit de créer un compte ${role}`);
   }
 
-  const errors = [];
-  if (!isText(nom)) errors.push('nom est requis');
-  if (!isEmail(email)) errors.push('email invalide');
-  if (typeof motDePasse !== 'string' || motDePasse.length < MIN_PASSWORD_LENGTH) {
-    errors.push(`motDePasse doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères`);
-  }
+  const errors = validateIdentity(body || {});
   if (role === ROLES.GESTIONNAIRE && !isValidObjectId(magasin)) {
     errors.push('magasin est requis pour un gestionnaire (identifiant valide)');
   }
@@ -83,13 +103,7 @@ async function create(actor, body) {
 
   if (role === ROLES.GESTIONNAIRE) await assertMagasinUsable(magasin);
 
-  const data = {
-    nom: nom.trim(),
-    email: email.trim().toLowerCase(),
-    motDePasse: await hashPassword(motDePasse),
-    role,
-    creePar: actor._id,
-  };
+  const data = { ...(await buildAccount(body, role)), creePar: actor._id };
   if (role === ROLES.GESTIONNAIRE) data.magasin = magasin;
 
   return withDuplicateEmailCheck(() => userRepository.create(data));
@@ -160,4 +174,4 @@ async function assignStore(id, magasin) {
 const deactivate = (id) => setActif(id, false);
 const activate = (id) => setActif(id, true);
 
-module.exports = { create, list, getById, update, deactivate, activate, assignStore };
+module.exports = { register, create, list, getById, update, deactivate, activate, assignStore };

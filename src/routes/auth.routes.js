@@ -54,6 +54,34 @@ router.post('/login', authController.login);
 
 /**
  * @swagger
+ * /auth/register:
+ *   post:
+ *     summary: Inscription d'un client
+ *     description: Crée un compte UTILISATEUR.
+ *     tags: [Authentification]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [nom, email, motDePasse]
+ *             properties:
+ *               nom: { type: string }
+ *               email: { type: string, format: email }
+ *               motDePasse: { type: string, format: password, minLength: 8 }
+ *     responses:
+ *       201:
+ *         description: Compte créé
+ *       400:
+ *         description: Données invalides
+ *       409:
+ *         description: Email déjà utilisé
+ */
+router.post('/register', authController.register);
+
+/**
+ * @swagger
  * /auth/me:
  *   get:
  *     summary: Obtenir le profil de l'utilisateur connecté

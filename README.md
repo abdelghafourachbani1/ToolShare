@@ -210,6 +210,7 @@ Pour consulter les routes exactes, se référer aux fichiers présents dans `src
 |---|---|---|---|
 | GET / POST | `/api/installation/status`, `/api/installation` | Public | Vérifier l'installation et créer le premier Admin |
 | POST | `/api/auth/login` | Public | Connexion et obtention d'un JWT |
+| POST | `/api/auth/register` | Public | Inscription d'un client (rôle UTILISATEUR) |
 | GET / PATCH | `/api/auth/me` | Connecté | Consulter ou modifier son profil |
 | PATCH | `/api/auth/me/mot-de-passe` | Connecté | Changer son mot de passe |
 | GET / POST / PATCH | `/api/magasins` | Lecture connectée, écriture Admin | Gérer les magasins |
