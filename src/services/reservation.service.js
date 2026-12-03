@@ -110,7 +110,31 @@ function assertReservationDeSonMagasin(user, reservation) {
   }
 }
 
+// Réponse du gestionnaire à une demande : EN_ATTENTE -> CONFIRMEE ou REFUSEE.
+// Le créneau est déjà retenu depuis la demande : il n'y a pas de chevauchement à revérifier.
+async function repondre(user, id, statut) {
+  const reservation = await findReservationOrFail(id);
+  assertReservationDeSonMagasin(user, reservation);
+  if (reservation.statut !== STATUTS_RESERVATION.EN_ATTENTE) {
+    throw new AppError(409, `Seule une réservation en attente peut être traitée (statut actuel : ${reservation.statut})`);
+  }
+
+  if (statut === STATUTS_RESERVATION.CONFIRMEE) {
+    if (reservation.dateFin <= new Date()) throw new AppError(409, 'Le créneau de cette réservation est passé');
+    assertMaterielReservable(await materielRepository.findById(reservation.materiel), reservation.magasin);
+  }
+
+  const reponse = await reservationRepository.transition(id, STATUTS_RESERVATION.EN_ATTENTE, { statut });
+  if (!reponse) throw new AppError(409, 'Cette réservation vient de changer de statut');
+  return reponse;
+}
+
+const confirmer = (user, id) => repondre(user, id, STATUTS_RESERVATION.CONFIRMEE);
+const refuser = (user, id) => repondre(user, id, STATUTS_RESERVATION.REFUSEE);
+
 const MESSAGES_REMISE = {
+  [STATUTS_RESERVATION.EN_ATTENTE]: "Cette réservation doit d'abord être confirmée",
+  [STATUTS_RESERVATION.REFUSEE]: 'Cette réservation a été refusée',
   [STATUTS_RESERVATION.EN_COURS]: 'Ce matériel a déjà été remis',
   [STATUTS_RESERVATION.TERMINEE]: 'Cette réservation est terminée',
   [STATUTS_RESERVATION.ANNULEE]: 'Cette réservation est annulée',
@@ -181,4 +205,4 @@ async function retourner(user, id, body) {
   });
 }
 
-module.exports = { creer, verifierDisponibilite, remettre, retourner };
+module.exports = { creer, verifierDisponibilite, confirmer, refuser, remettre, retourner };

@@ -5,14 +5,20 @@ const ROLES = Object.freeze({
 });
 
 const STATUTS_RESERVATION = Object.freeze({
+  EN_ATTENTE: 'EN_ATTENTE',
   CONFIRMEE: 'CONFIRMEE',
   EN_COURS: 'EN_COURS',
   TERMINEE: 'TERMINEE',
   ANNULEE: 'ANNULEE',
+  REFUSEE: 'REFUSEE',
 });
 
-// Statuts qui occupent le créneau d'un matériel (une réservation annulée le libère).
-const STATUTS_ACTIFS = Object.freeze([STATUTS_RESERVATION.CONFIRMEE, STATUTS_RESERVATION.EN_COURS]);
+// Statuts qui occupent le créneau d'un matériel (une réservation annulée ou refusée le libère).
+const STATUTS_ACTIFS = Object.freeze([
+  STATUTS_RESERVATION.EN_ATTENTE,
+  STATUTS_RESERVATION.CONFIRMEE,
+  STATUTS_RESERVATION.EN_COURS,
+]);
 
 const ETATS_MATERIEL = Object.freeze({
   BON: 'BON',

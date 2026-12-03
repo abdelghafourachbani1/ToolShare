@@ -28,7 +28,12 @@ const transition = (id, statutAttendu, changes, session = null) =>
   );
 
 const cancelOwn = (id, utilisateur, now = new Date()) => Reservation.findOneAndUpdate(
-  { _id: id, utilisateur, statut: STATUTS_RESERVATION.CONFIRMEE, dateDebut: { $gt: now } },
+  {
+    _id: id,
+    utilisateur,
+    statut: { $in: [STATUTS_RESERVATION.EN_ATTENTE, STATUTS_RESERVATION.CONFIRMEE] },
+    dateDebut: { $gt: now },
+  },
   { $set: { statut: STATUTS_RESERVATION.ANNULEE } },
   { returnDocument: 'after' }
 );

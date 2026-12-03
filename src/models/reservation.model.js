@@ -23,7 +23,7 @@ const reservationSchema = new mongoose.Schema(
     statut: {
       type: String,
       enum: Object.values(STATUTS_RESERVATION),
-      default: STATUTS_RESERVATION.CONFIRMEE,
+      default: STATUTS_RESERVATION.EN_ATTENTE,
     },
     dateSortieReelle: { type: Date, default: null },
     dateRetourReelle: { type: Date, default: null },

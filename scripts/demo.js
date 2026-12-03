@@ -85,6 +85,11 @@ function check(label, got, want) {
   const id2 = r2.body.reservation._id;
   check('un utilisateur ne remet pas', (await patch(T.util, id1, 'remise')).status, 403);
   check('gestionnaire d\'un autre magasin', (await patch(T.gest2, id1, 'remise')).status, 403);
+  check('remise refusée tant que la réservation est en attente', (await patch(T.gest, id1, 'remise')).status, 409);
+  check('confirmation par un autre magasin', (await patch(T.gest2, id1, 'confirmer')).status, 403);
+  check('confirmation par le gestionnaire du magasin', (await patch(T.gest, id1, 'confirmer')).body.reservation?.statut, 'CONFIRMEE');
+  check('réservation déjà traitée', (await patch(T.gest, id1, 'refuser')).status, 409);
+  check('confirmation de la réservation suivante', (await patch(T.gest, id2, 'confirmer')).status, 200);
   const remise = await patch(T.gest, id1, 'remise');
   check('remise par le gestionnaire du magasin', remise.status, 200);
   check('statut EN_COURS + date de sortie', [remise.body.reservation.statut, !!remise.body.reservation.dateSortieReelle], ['EN_COURS', true]);

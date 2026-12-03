@@ -69,7 +69,7 @@ async function annuler(user, id) {
   const existing = await reservationRepository.findById(id);
   if (!existing) throw new AppError(404, 'Réservation introuvable');
   if (String(existing.utilisateur) !== String(user._id)) throw new AppError(403, 'Cette réservation appartient à un autre utilisateur');
-  throw new AppError(409, 'Seule une réservation confirmée peut être annulée avant son début');
+  throw new AppError(409, 'Seule une réservation en attente ou confirmée peut être annulée, avant son début');
 }
 
 module.exports = { lister, annuler };

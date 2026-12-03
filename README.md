@@ -216,6 +216,7 @@ Pour consulter les routes exactes, se référer aux fichiers présents dans `src
 | GET / POST / PATCH | `/api/magasins` | Lecture connectée, écriture Admin | Gérer les magasins |
 | GET / POST / PATCH | `/api/materiels` | Selon rôle et magasin | Consulter et gérer le matériel |
 | GET / POST / PATCH | `/api/reservations` | Selon rôle | Réserver, consulter, annuler, enregistrer remise et retour |
+| PATCH | `/api/reservations/:id/confirmer`, `/api/reservations/:id/refuser` | Gestionnaire | Répondre à une réservation en attente |
 | GET | `/api/reservations/mes-reservations` | Utilisateur | Consulter ses réservations (filtre `statut`, `du`, `au`) |
 | GET | `/api/mouvements`, `/api/mouvements/retards` | Admin, Gestionnaire | Historique et emprunts en retard |
 | POST / GET / PATCH | `/api/users` | Selon rôle | Créer des utilisateurs; gestion complète réservée à l'Admin |

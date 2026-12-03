@@ -17,6 +17,10 @@ router.patch('/:id/annuler', authorize(ROLES.UTILISATEUR), reservationController
 router.get('/disponibilite', authorize(ROLES.UTILISATEUR), reservationController.verifierDisponibilite);
 router.post('/', authorize(ROLES.UTILISATEUR), reservationController.creer);
 
+// Réponse à une demande en attente : gestionnaire du magasin concerné
+router.patch('/:id/confirmer', authorize(ROLES.GESTIONNAIRE), reservationController.confirmer);
+router.patch('/:id/refuser', authorize(ROLES.GESTIONNAIRE), reservationController.refuser);
+
 // Remise et retour du matériel : gestionnaire du magasin concerné
 router.patch('/:id/remise', authorize(ROLES.GESTIONNAIRE), reservationController.remettre);
 router.patch('/:id/retour', authorize(ROLES.GESTIONNAIRE), reservationController.retourner);

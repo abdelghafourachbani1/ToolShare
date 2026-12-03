@@ -49,6 +49,7 @@ function check(label, got, want) {
   const cree = await call('POST', '/reservations', T.util, { magasin: nord._id, materiel: perc._id, dateDebut: at(0), dureeHeures: 2 });
   if (cree.status !== 201) throw new Error(`Création de la réservation de référence impossible (${cree.status})`);
   const id = cree.body.reservation._id;
+  await call('PATCH', `/reservations/${id}/confirmer`, T.gest);
 
   // Fenêtre étroite autour de la réservation de référence, pour la retrouver quelle que soit la page
   const fenetre = `du=${encodeURIComponent(at(-1))}&au=${encodeURIComponent(at(3))}`;
