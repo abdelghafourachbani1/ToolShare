@@ -171,7 +171,27 @@ async function assignStore(id, magasin) {
   return userRepository.updateById(id, { magasin });
 }
 
+// Passe un compte de client à gestionnaire, ou l'inverse. Le rôle ADMIN ne s'attribue pas ici.
+// Le rôle est relu en base à chaque requête : le changement est immédiat, même session ouverte.
+async function setRole(id, body) {
+  const { role, magasin } = body || {};
+  const target = await findTargetOrFail(id);
+  assertNotAdminAccount(target);
+
+  const rolesPossibles = CREATABLE_ROLES[ROLES.ADMIN];
+  if (!rolesPossibles.includes(role)) {
+    throw new AppError(400, 'Données invalides', [`role doit valoir : ${rolesPossibles.join(', ')}`]);
+  }
+  if (role === ROLES.UTILISATEUR) return userRepository.updateById(id, { role, magasin: null });
+
+  if (!isValidObjectId(magasin)) {
+    throw new AppError(400, 'Données invalides', ['magasin est requis pour un gestionnaire (identifiant valide)']);
+  }
+  await assertMagasinUsable(magasin);
+  return userRepository.updateById(id, { role, magasin });
+}
+
 const deactivate = (id) => setActif(id, false);
 const activate = (id) => setActif(id, true);
 
-module.exports = { register, create, list, getById, update, deactivate, activate, assignStore };
+module.exports = { register, create, list, getById, update, deactivate, activate, assignStore, setRole };
