@@ -7,6 +7,8 @@ const { isValidObjectId } = require('../utils/objectId');
 const { STATUTS_RESERVATION, ETATS_MATERIEL } = require('../utils/constants');
 const AppError = require('../utils/AppError');
 
+const REMARQUES_MAX = 500;
+
 // Valide la demande et calcule le créneau. Ne touche pas à la base.
 function parseCreneau(params) {
   const { magasin, materiel, dateDebut, dureeHeures, quantite: quantiteBrute = 1 } = params || {};
@@ -176,11 +178,13 @@ async function remettre(user, id) {
 // Un matériel rendu endommagé devient indisponible jusqu'à sa remise en service.
 // Le retour reste possible même si le magasin, le matériel ou un compte est désactivé.
 async function retourner(user, id, body) {
-  const { etatConstate } = body || {};
+  const { etatConstate, remarques = '' } = body || {};
+  const errors = [];
   const etats = Object.values(ETATS_MATERIEL);
-  if (!etats.includes(etatConstate)) {
-    throw new AppError(400, 'Données invalides', [`etatConstate doit valoir : ${etats.join(', ')}`]);
-  }
+  if (!etats.includes(etatConstate)) errors.push(`etatConstate doit valoir : ${etats.join(', ')}`);
+  if (typeof remarques !== 'string') errors.push('remarques doit être un texte');
+  else if (remarques.trim().length > REMARQUES_MAX) errors.push(`remarques : ${REMARQUES_MAX} caractères maximum`);
+  if (errors.length > 0) throw new AppError(400, 'Données invalides', errors);
 
   return runInTransaction(async (session) => {
     const reservation = await findReservationOrFail(id, session);
@@ -193,7 +197,12 @@ async function retourner(user, id, body) {
     const retour = await reservationRepository.transition(
       reservation._id,
       STATUTS_RESERVATION.EN_COURS,
-      { statut: STATUTS_RESERVATION.TERMINEE, dateRetourReelle: new Date(), etatConstate },
+      {
+        statut: STATUTS_RESERVATION.TERMINEE,
+        dateRetourReelle: new Date(),
+        etatConstate,
+        remarques: remarques.trim(),
+      },
       session
     );
     if (!retour) throw new AppError(409, 'Cette réservation vient de changer de statut');

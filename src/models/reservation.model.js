@@ -28,6 +28,8 @@ const reservationSchema = new mongoose.Schema(
     dateSortieReelle: { type: Date, default: null },
     dateRetourReelle: { type: Date, default: null },
     etatConstate: { type: String, enum: [...Object.values(ETATS_MATERIEL), null], default: null },
+    // Observations du gestionnaire au retour du matériel.
+    remarques: { type: String, trim: true, default: '', maxlength: 500 },
   },
   { timestamps: true, versionKey: false }
 );
