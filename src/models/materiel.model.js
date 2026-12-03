@@ -10,6 +10,7 @@ const materielSchema = new mongoose.Schema(
     },
     nom: { type: String, required: [true, 'Le nom est requis'], trim: true, maxlength: 100 },
     description: { type: String, trim: true, default: '', maxlength: 500 },
+    categorie: { type: String, trim: true, default: '', maxlength: 50 },
     disponible: { type: Boolean, default: true },
     actif: { type: Boolean, default: true },
     magasin: {

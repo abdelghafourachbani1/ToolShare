@@ -9,6 +9,7 @@ const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
 const REFERENCE_MAX = 50;
 const NOM_MAX = 100;
+const CATEGORIE_MAX = 50;
 
 const sameId = (a, b) => String(a) === String(b);
 
@@ -35,13 +36,15 @@ function assertValidId(id) {
 }
 
 async function create(user, body = {}) {
-  const { reference, nom, description = '', magasin } = body;
+  const { reference, nom, description = '', categorie = '', magasin } = body;
   const errors = [];
   if (typeof reference !== 'string' || !reference.trim()) errors.push('reference est requis');
   else if (reference.trim().length > REFERENCE_MAX) errors.push(`reference : ${REFERENCE_MAX} caractères maximum`);
   if (typeof nom !== 'string' || !nom.trim()) errors.push('nom est requis');
   else if (nom.trim().length > NOM_MAX) errors.push(`nom : ${NOM_MAX} caractères maximum`);
   if (typeof description !== 'string') errors.push('description doit être un texte');
+  if (typeof categorie !== 'string') errors.push('categorie doit être un texte');
+  else if (categorie.trim().length > CATEGORIE_MAX) errors.push(`categorie : ${CATEGORIE_MAX} caractères maximum`);
 
   const magasinId = user.role === ROLES.GESTIONNAIRE ? user.magasin : magasin;
   if (!isValidObjectId(magasinId)) errors.push('magasin est requis (identifiant valide)');
@@ -57,6 +60,7 @@ async function create(user, body = {}) {
       reference: reference.trim(),
       nom: nom.trim(),
       description: description.trim(),
+      categorie: categorie.trim(),
       magasin: magasinId,
     });
   } catch (err) {
@@ -151,9 +155,10 @@ async function update(user, id, body = {}) {
   if (!existing) throw new AppError(404, 'Matériel introuvable');
   if (user.role !== ROLES.GESTIONNAIRE || !sameId(existing.magasin, user.magasin)) throw new AppError(403, 'Seul le gestionnaire de ce magasin peut modifier ce matériel');
   const data = {};
-  for (const key of ['reference', 'nom', 'description']) {
+  for (const key of ['reference', 'nom', 'description', 'categorie']) {
     if (body[key] === undefined) continue;
-    if (typeof body[key] !== 'string' || (key !== 'description' && !body[key].trim())) throw new AppError(400, `${key} invalide`);
+    const isRequired = key === 'reference' || key === 'nom';
+    if (typeof body[key] !== 'string' || (isRequired && !body[key].trim())) throw new AppError(400, `${key} invalide`);
     data[key] = body[key].trim();
   }
   if (!Object.keys(data).length) throw new AppError(400, 'Aucun champ à modifier');
