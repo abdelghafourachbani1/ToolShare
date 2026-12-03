@@ -52,7 +52,7 @@ async function create(user, body = {}) {
   else if (categorie.trim().length > CATEGORIE_MAX) errors.push(`categorie : ${CATEGORIE_MAX} caractères maximum`);
   if (!isQuantite(quantite)) errors.push('quantite doit être un entier supérieur ou égal à 1');
 
-  const magasinId = user.role === ROLES.GESTIONNAIRE ? user.magasin : magasin;
+  const magasinId = user.role === ROLES.GESTIONNAIRE ? String(user.magasin) : magasin;
   if (!isValidObjectId(magasinId)) errors.push('magasin est requis (identifiant valide)');
   if (user.role === ROLES.GESTIONNAIRE && magasin && !sameId(magasin, user.magasin)) {
     throw new AppError(403, "Vous ne pouvez créer du matériel que dans votre magasin");
